@@ -1,0 +1,72 @@
+@startuml
+skinparam style strictuml
+skinparam DefaultFontName "Assistant"
+skinparam shadowing false
+skinparam RoundCorner 15
+
+'--- Color Palette ---
+!define BROWSER_COLOR #D1E9FF
+!define NETWORK_COLOR #FFF2CC
+!define SERVER_COLOR #D5E8D4
+
+title "Optimized HTTP/1.1 & HTTP/2 Request Lifecycle"
+
+|#D1E9FF|Browser UI / Renderer|
+start
+:User Input Received;
+:Check HSTS (Force HTTPS?);
+
+|#FFF2CC|Network Stack|
+if (Valid Cache Entry?) then (Yes)
+    :Serve from Disk/Memory Cache;
+    |#D1E9FF|Browser UI / Renderer|
+    :Trigger 'DOMContentLoaded';
+else (No)
+    |#FFF2CC|Network Stack|
+    group Connection Establishment
+        :DNS Resolution;
+        :TCP 3-Way Handshake;
+        :TLS Negotiate (ALPN/SNI);
+    end group
+
+    :Send Encrypted HTTP Request;
+    note right: GET /index.html HTTP/2
+
+    |#D5E8D4|Web Server & Backend|
+    :Load Balancer / Reverse Proxy;
+    :Middleware (Auth/Rate Limiting);
+    if (Resource Exists?) then (Yes)
+        :Process Business Logic;
+        :Generate Body (HTML/JSON);
+        :Set Cache-Control Headers;
+        :Return 200 OK Response;
+    else (No)
+        :Return 404/500 Error;
+        stop
+    endif
+
+    |#FFF2CC|Network Stack|
+    :Receive Byte Stream;
+    :Decompress Data (Gzip/Brotli);
+endif
+
+|#D1E9FF|Browser UI / Renderer|
+:Incremental HTML Parsing;
+
+'--- Optimization: Parallel Fetching ---
+partition "Parallel Resource Loading" {
+    fork
+        :Fetch CSS Files;
+    fork again
+        :Fetch JS Files (Async/Defer);
+    fork again
+        :Fetch Images & Media;
+    end merge
+}
+
+:Construct Render Tree (DOM + CSSOM);
+:Layout & Paint;
+:Final Page Load Event;
+
+stop
+@enduml
